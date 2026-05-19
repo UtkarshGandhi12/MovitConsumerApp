@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "B2C"
+rootProject.name = "Consumer App"
 include(":app")
  
