@@ -189,11 +189,10 @@ fun ConsumerAccountScreen(navController: NavController) {
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     if (item.title == "Transact" || item.title == "Portfolio") {
-                                        navController.navigate(NavigationScreen.AddStockScreen.route)
+                                        navController.navigate(NavigationScreen.TransactionScreen.route)
                                     }
                                 }
                             } else {
-                                // Empty space for incomplete rows
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }

@@ -20,10 +20,14 @@ sealed class NavigationScreen(
 ) {
 
 
+    data object Login : NavigationScreen("Login")
     data object ConsumerAccountMenu : NavigationScreen("Consumer Account Menu")
     data object ConsumerDashboardScreen : NavigationScreen("Consumer Dashboard Screen")
     data object ConsumerMainScreen : NavigationScreen("Consumer Main Screen")
-    data object AddStockScreen : NavigationScreen("add_stock_screen")
+    data object TransactionScreen : NavigationScreen("Transaction Screen")
+    data object OrderListScreen : NavigationScreen("Order List Screen")
+    data object AddStockScreen : NavigationScreen("Add_stock_screen")
+    data object InvoicePreviewScreen : NavigationScreen("Invoice Preview Screen")
 
 
 }

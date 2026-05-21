@@ -42,6 +42,18 @@ android {
 }
 
 dependencies {
+    // Retrofit (Network Client)
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+
+    // Gson Converter (To map JSON to your Kotlin Data Classes)
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+
+    // OkHttp & Logging Interceptor (For debugging API calls in Logcat)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
+    // ViewModel Compose (To use viewModel() in your Compose screens)
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

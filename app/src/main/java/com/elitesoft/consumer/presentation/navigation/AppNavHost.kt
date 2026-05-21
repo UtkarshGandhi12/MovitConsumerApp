@@ -5,6 +5,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.navigation.NavBackStackEntry
@@ -13,11 +14,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import com.elitesoft.consumer.core.utils.PreferenceManager
+import com.elitesoft.consumer.presentation.auth.LoginScreen
 import com.elitesoft.consumer.presentation.consumer.AddStockScreen
 
 import com.elitesoft.consumer.presentation.consumer.ConsumerAccountScreen
 import com.elitesoft.consumer.presentation.consumer.ConsumerDashboardScreen
 import com.elitesoft.consumer.presentation.consumer.ConsumerMainScreen
+import com.elitesoft.consumer.presentation.transaction.InvoicePreviewScreen
+import com.elitesoft.consumer.presentation.transaction.OrderListScreen
+import com.elitesoft.consumer.presentation.transaction.TransactionMenuScreen
 
 
 const val AUTH_GRAPH_ROUTE = "auth_graph"
@@ -41,6 +47,8 @@ fun AppNavHost(
             }
         }
     }
+    val context = LocalContext.current
+    val preferenceManager = remember { PreferenceManager(context) }
 
     NavHost(
         navController = navController, startDestination = NavigationScreen.ConsumerMainScreen.route,
@@ -61,6 +69,9 @@ fun AppNavHost(
             slideOutHorizontally(targetOffsetX = { it })
         }) {
 
+        composable(NavigationScreen.Login.route) {
+            LoginScreen(navController)
+        }
         composable(NavigationScreen.ConsumerAccountMenu.route) {
             ConsumerAccountScreen(navController)
         }
@@ -70,8 +81,32 @@ fun AppNavHost(
         composable(NavigationScreen.ConsumerMainScreen.route) {
             ConsumerMainScreen(navController)
         }
-        composable(NavigationScreen.AddStockScreen.route) {
-            AddStockScreen(navController)
+        composable(NavigationScreen.TransactionScreen.route) {
+            TransactionMenuScreen(navController)
+        }
+        composable(NavigationScreen.OrderListScreen.route) {
+            val loggedInCustomerId = preferenceManager.getCustomerId()
+
+            OrderListScreen(
+                navController = navController,
+                customerId = loggedInCustomerId
+            )
+        }
+        composable(
+            route = "${NavigationScreen.AddStockScreen.route}/{customerCode}"
+        ) { backStackEntry ->
+
+            val customerCode =
+                backStackEntry.arguments?.getString("customerCode") ?: ""
+
+            AddStockScreen(
+                navController = navController,
+                customerCode = customerCode
+            )
+        }
+        composable( route = "${NavigationScreen.InvoicePreviewScreen.route}/{subTotal}") { backStackEntry ->
+            val subTotal = backStackEntry.arguments?.getString("subTotal")?.toDoubleOrNull() ?: 0.0
+            InvoicePreviewScreen(navController, rawSubTotal = subTotal)
         }
     }
 }

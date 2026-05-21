@@ -72,7 +72,7 @@ fun ConsumerMainScreen(parentNavController: NavController) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .wrapContentHeight()
+                    .navigationBarsPadding()
             ) {
                 // Custom NavigationBar container without the FAB
                 NavigationBar(

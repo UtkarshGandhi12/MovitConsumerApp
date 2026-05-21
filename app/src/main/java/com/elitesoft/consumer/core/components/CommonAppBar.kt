@@ -66,10 +66,9 @@ fun CommonAppBar(
     modifier: Modifier = Modifier,
     title: String,
     componentHeight: Dp = 58.dp,
-    onBackClick: () -> Unit,
+    onBackClick: (() -> Unit)? = null, // FIXED: Changed to optional nullable callback
     trailingContent: @Composable (BoxScope.() -> Unit)? = null
 ) {
-
     val spacing = Spacing
 
     Surface(
@@ -77,7 +76,6 @@ fun CommonAppBar(
         color = AppBarDark,
         shadowElevation = 6.dp
     ) {
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -85,25 +83,23 @@ fun CommonAppBar(
                 .padding(horizontal = spacing.medium),
             contentAlignment = Alignment.Center
         ) {
-
-            // BACK BUTTON
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable {
-                        onBackClick()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = White,
-                    modifier = Modifier.size(22.dp)
-                )
+            // FIXED: Only render the back button container if onBackClick is explicitly provided
+            if (onBackClick != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable { onBackClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
 
             // TITLE
@@ -125,7 +121,6 @@ fun CommonAppBar(
                     .defaultMinSize(minWidth = 40.dp),
                 contentAlignment = Alignment.Center
             ) {
-
                 trailingContent?.invoke(this)
             }
         }
