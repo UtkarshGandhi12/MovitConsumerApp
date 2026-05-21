@@ -68,10 +68,9 @@ fun ConsumerDashboardScreen(
 
     Scaffold(
         topBar = {
-            // FIXED: Set onBackClick = null to hide the back button icon container cleanly
             CommonAppBar(
                 title = "Dashboard",
-                onBackClick = null,
+                onBackClick = { navController.popBackStack() },
                 trailingContent = {
                     IconButton(onClick = { viewModel.toggleFilterVisibility() }) {
                         Icon(
@@ -84,7 +83,6 @@ fun ConsumerDashboardScreen(
             )
         }
     ) { paddingValues ->
-        // FIXED: Removed the extra parent layout Box layer to clear top-to-bottom white gaps
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Color(0xFF1565C0))
@@ -98,11 +96,12 @@ fun ConsumerDashboardScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color(0xFFF5F5F5))
-                    .padding(paddingValues)
+                    .padding(
+                        top = paddingValues.calculateTopPadding()
+                    )
                     .verticalScroll(scrollState)
                     .padding(16.dp)
             ) {
-                // EXPANDABLE FILTER BOX SECTION
                 AnimatedVisibility(
                     visible = uiState.isFilterVisible,
                     enter = expandVertically(animationSpec = tween(300)),
@@ -222,7 +221,7 @@ fun ConsumerDashboardScreen(
 
                             DashboardInfoItem(
                                 title = "Outstanding",
-                                value = "UGX ${String.format(Locale.US, "%.2f", summary?.totalOutstandingAmount ?: 0.0)}",
+                                value = "${String.format(Locale.US, "%.2f", summary?.totalOutstandingAmount ?: 0.0)}",
                                 icon = Icons.Outlined.Inventory2
                             )
                         }
@@ -235,13 +234,13 @@ fun ConsumerDashboardScreen(
                         ) {
                             DashboardInfoItem(
                                 title = "Invoice Value",
-                                value = "UGX ${formatCurrency(summary?.totalInvoiceValue)}",
+                                value = "${formatCurrency(summary?.totalInvoiceValue)}",
                                 icon = Icons.Outlined.Payments
                             )
 
                             DashboardInfoItem(
                                 title = "Net Amount",
-                                value = "UGX ${formatCurrency(summary?.totalNetAmount)}",
+                                value = "${formatCurrency(summary?.totalNetAmount)}",
                                 icon = Icons.Outlined.Payments
                             )
                         }

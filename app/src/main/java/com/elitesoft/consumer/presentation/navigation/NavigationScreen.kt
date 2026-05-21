@@ -28,6 +28,8 @@ sealed class NavigationScreen(
     data object OrderListScreen : NavigationScreen("Order List Screen")
     data object AddStockScreen : NavigationScreen("Add_stock_screen")
     data object InvoicePreviewScreen : NavigationScreen("Invoice Preview Screen")
+    data object ComplaintListScreen : NavigationScreen("Complaint List Screen")
+    data object AddComplaintScreen : NavigationScreen("Add Complaint Screen")
 
 
 }

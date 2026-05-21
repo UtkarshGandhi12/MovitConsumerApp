@@ -65,6 +65,7 @@ fun CommonAppBarPreview() {
 fun CommonAppBar(
     modifier: Modifier = Modifier,
     title: String,
+    applyStatusBarPadding: Boolean = true,
     componentHeight: Dp = 58.dp,
     onBackClick: (() -> Unit)? = null, // FIXED: Changed to optional nullable callback
     trailingContent: @Composable (BoxScope.() -> Unit)? = null
@@ -72,7 +73,7 @@ fun CommonAppBar(
     val spacing = Spacing
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier),
         color = AppBarDark,
         shadowElevation = 6.dp
     ) {

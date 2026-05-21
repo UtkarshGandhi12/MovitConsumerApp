@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.ui.tooling.preview.Preview
 import com.elitesoft.consumer.ui.theme.AppTypography
+import com.elitesoft.consumer.ui.theme.PrimaryBlue
 import com.elitesoft.consumer.ui.theme.Shapes
 import com.elitesoft.consumer.ui.theme.Spacing
 
@@ -136,7 +137,7 @@ fun CommonButton(
     val actualHeight = height ?: componentHeight
     val actualIconSpacing = iconSpacing ?: Spacing.mediumSmall
 
-    val mainColor = if (isEnabled) BrandRed else DisabledGray
+    val mainColor = if (isEnabled) PrimaryBlue else DisabledGray
     val contentColor = if (isOutlined) mainColor else White
 
     var buttonModifier = modifier

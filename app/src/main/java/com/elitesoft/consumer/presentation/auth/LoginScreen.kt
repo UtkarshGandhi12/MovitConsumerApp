@@ -42,7 +42,7 @@ fun LoginScreen(
             if (uiState.isOtpSent) {
                 viewModel.verifyOtp(
                     onSuccess = {
-                        navController.navigate(NavigationScreen.ConsumerMainScreen.route)
+                        navController.navigate(NavigationScreen.ConsumerAccountMenu.route)
                     }
                 )
             } else {
@@ -91,7 +91,7 @@ fun LoginContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(7f)
-                .padding(start = 10.dp, end = 10.dp, bottom = 40.dp)
+                .padding(start = 10.dp, end = 10.dp, bottom = 50.dp)
         ) {
             Card(
                 modifier = Modifier.fillMaxSize(),
@@ -101,7 +101,7 @@ fun LoginContent(
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize()
-                        .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 8.dp)
+                        .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 16.dp)
                 ) {
 
                     Text(

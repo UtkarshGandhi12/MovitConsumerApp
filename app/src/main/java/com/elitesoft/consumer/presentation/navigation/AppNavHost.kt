@@ -16,6 +16,9 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.elitesoft.consumer.core.utils.PreferenceManager
 import com.elitesoft.consumer.presentation.auth.LoginScreen
+import com.elitesoft.consumer.presentation.complaint.AddComplaintScreen
+import com.elitesoft.consumer.presentation.complaint.ComplaintListScreen
+import com.elitesoft.consumer.presentation.complaint.ComplaintViewModel
 import com.elitesoft.consumer.presentation.consumer.AddStockScreen
 
 import com.elitesoft.consumer.presentation.consumer.ConsumerAccountScreen
@@ -51,7 +54,7 @@ fun AppNavHost(
     val preferenceManager = remember { PreferenceManager(context) }
 
     NavHost(
-        navController = navController, startDestination = NavigationScreen.ConsumerMainScreen.route,
+        navController = navController, startDestination = NavigationScreen.Login.route,
         // Forward: New screen slides in from right
         enterTransition = {
             slideInHorizontally(initialOffsetX = { it })
@@ -107,6 +110,24 @@ fun AppNavHost(
         composable( route = "${NavigationScreen.InvoicePreviewScreen.route}/{subTotal}") { backStackEntry ->
             val subTotal = backStackEntry.arguments?.getString("subTotal")?.toDoubleOrNull() ?: 0.0
             InvoicePreviewScreen(navController, rawSubTotal = subTotal)
+        }
+        composable(NavigationScreen.ComplaintListScreen.route) {
+            val complaintViewModel: ComplaintViewModel = hiltViewModel()
+
+
+            ComplaintListScreen(
+                navController = navController,
+                viewModel = complaintViewModel
+            )
+        }
+        composable(NavigationScreen.AddComplaintScreen.route) {
+            val complaintViewModel: ComplaintViewModel = hiltViewModel()
+
+
+            AddComplaintScreen(
+                navController = navController,
+                viewModel = complaintViewModel
+            )
         }
     }
 }

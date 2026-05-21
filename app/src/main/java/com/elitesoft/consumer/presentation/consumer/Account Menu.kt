@@ -1,5 +1,7 @@
 package com.elitesoft.consumer.presentation.consumer
 
+import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,16 +17,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.elitesoft.consumer.core.utils.PreferenceManager
 import com.elitesoft.consumer.presentation.navigation.NavigationScreen
 import com.elitesoft.consumer.ui.theme.appSpacing
 
@@ -47,7 +52,7 @@ fun ConsumerAccountScreen(navController: NavController) {
     val scrollState = rememberScrollState()
 
     val accountDetails = listOf(
-        AccountGridItem("Portfolio", Icons.Outlined.WorkOutline, Color(0xFF6A4CC3)),
+        AccountGridItem("Dashboard", Icons.Outlined.WorkOutline, Color(0xFF6A4CC3)),
         AccountGridItem("AIF Portfolio", Icons.Outlined.BusinessCenter, Color(0xFF6A4CC3)),
         AccountGridItem("Transaction History", Icons.Outlined.PieChartOutline, Color(0xFFD94B64)),
         AccountGridItem("Transact", Icons.Outlined.CurrencyRupee, Color(0xFFD94B64)),
@@ -76,12 +81,17 @@ fun ConsumerAccountScreen(navController: NavController) {
         MenuCategory("Personal Details", personalDetails),
         MenuCategory("Customer Support", customerSupport)
     )
-
+    val context = LocalContext.current
+    val preferenceManager = remember { PreferenceManager(context) }
+    val customer = preferenceManager.getCustomerResponse()
+    BackHandler {
+        (context as? Activity)?.finish()
+    }
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxSize().statusBarsPadding().navigationBarsPadding()
             .background(Color(0xFFF7F7F7))
-            .verticalScroll(scrollState) // Scrollable column instead of lazy grid
+            .verticalScroll(scrollState)
     ) {
 
         // TOP SECTION
@@ -98,10 +108,12 @@ fun ConsumerAccountScreen(navController: NavController) {
             ) {
 
                 Column {
-                    Text(
-                        text = "yousuf.mohd72@gmail.com",
-                        style = typography.titleLarge
-                    )
+                    customer?.data?.email?.let {
+                        Text(
+                            text = it,
+                            style = typography.titleLarge
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(spacing.small))
 
@@ -112,12 +124,7 @@ fun ConsumerAccountScreen(navController: NavController) {
                     )
                 }
 
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = null,
-                    tint = Color(0xFF0077B6),
-                    modifier = Modifier.size(34.dp)
-                )
+
             }
 
             Spacer(modifier = Modifier.height(spacing.large))
@@ -178,7 +185,6 @@ fun ConsumerAccountScreen(navController: NavController) {
             ) {
                 rows.forEachIndexed { index, rowItems ->
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        // Loop to always ensure 3 spaces are filled (even if empty) to maintain alignment
                         for (i in 0 until 3) {
                             if (i < rowItems.size) {
                                 val item = rowItems[i]
@@ -188,8 +194,11 @@ fun ConsumerAccountScreen(navController: NavController) {
                                     iconTint = item.iconTint,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    if (item.title == "Transact" || item.title == "Portfolio") {
+                                    if (item.title == "Transact") {
                                         navController.navigate(NavigationScreen.TransactionScreen.route)
+                                    }
+                                    if (item.title == "Dashboard") {
+                                        navController.navigate(NavigationScreen.ConsumerDashboardScreen.route)
                                     }
                                 }
                             } else {
@@ -198,7 +207,6 @@ fun ConsumerAccountScreen(navController: NavController) {
                         }
                     }
 
-                    // Add a horizontal divider after every row except the last one
                     if (index < rows.size - 1) {
                         HorizontalDivider(
                             color = Color(0xFFE2E2E2),
@@ -208,7 +216,6 @@ fun ConsumerAccountScreen(navController: NavController) {
                 }
             }
 
-            // Space between categories
             Spacer(modifier = Modifier.height(spacing.small))
         }
     }

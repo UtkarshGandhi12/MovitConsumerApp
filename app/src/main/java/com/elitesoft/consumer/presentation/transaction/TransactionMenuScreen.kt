@@ -54,7 +54,7 @@ fun TransactionMenuScreen(parentNavController: NavController) {
             icon = Icons.Default.Inventory,
             iconColor = PrimaryPurple,
             iconBgColor = PrimaryPurpleBg,
-            route = NavigationScreen.AddStockScreen.route // Triggers your original AddStockScreen
+            route = NavigationScreen.OrderListScreen.route
         ),
         TransactionOption(
             title = "Complaint",
@@ -62,7 +62,7 @@ fun TransactionMenuScreen(parentNavController: NavController) {
             icon = Icons.Default.Description,
             iconColor = BrandRed,
             iconBgColor = Color(0xFFFFEBEE),
-            route = NavigationScreen.ConsumerAccountMenu.route // Fallback route or map to your complaints menu
+            route = NavigationScreen.ComplaintListScreen.route
         )
     )
 

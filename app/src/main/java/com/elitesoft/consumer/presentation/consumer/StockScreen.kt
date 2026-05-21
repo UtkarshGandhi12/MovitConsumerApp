@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -29,196 +30,166 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.elitesoft.consumer.core.components.ButtonBlue
 import com.elitesoft.consumer.core.components.CommonAppBar
+import com.elitesoft.consumer.core.utils.PreferenceManager
+import com.elitesoft.consumer.data.model.MaterialDetail
 import com.elitesoft.consumer.presentation.navigation.NavigationScreen
 import com.elitesoft.consumer.ui.theme.*
 
-// Dynamic Product Item reflecting real legacy master values
-data class ProductItem(
-    val code: String,
-    val name: String,
-    val basePrice: Double, // Raw base price per standard single unit
-    val color: Color,
-    val vatPercentage: String = "18" // Default VAT rate applied in the legacy app
-)
-
-// Active salesman state mapping what is added to the order
-data class CartItem(
-    val product: ProductItem,
-    val quantity: Int,
-    val selectedUnit: String,
-    val unitMultiplier: Int, // e.g., Pcs = 1, Box = 12, Pack = 6
-    val finalUnitPrice: Double // Multiplied price based on the UoM chosen
-)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddStockScreen(
     navController: NavController,
-    customerCode: String
+    customerCode: String,
+    viewModel: StockViewModel = viewModel()
 ) {
     val spacing = MaterialTheme.appSpacing
     val typography = MaterialTheme.typography
 
-    val brands = listOf("BABY JUNIOR", "MOVIT", "NAN", "PINEAPPLE")
-    var selectedBrand by remember { mutableStateOf("BABY JUNIOR") }
-    var search by remember { mutableStateOf("") }
+    val uiState by viewModel.uiState.collectAsState()
+
     var showDialog by remember { mutableStateOf(false) }
-    var selectedProduct by remember { mutableStateOf<ProductItem?>(null) }
+    var selectedMaterial by remember { mutableStateOf<MaterialDetail?>(null) }
+    val context = LocalContext.current
+    val preferenceManager = remember { PreferenceManager(context) }
+    val routeId = preferenceManager.getCustomerResponse()?.data?.route_id
 
-    // State management tracking the items selected by the salesman
-    val cartItems = remember { mutableStateMapOf<String, CartItem>() }
-
-    // Automatically compute inverse calculations in a derived state block
-    val totalGrossPrice by remember {
-        derivedStateOf {
-            cartItems.values.sumOf { it.finalUnitPrice * it.quantity }
-        }
-    }
-
-    val productList = listOf(
-        ProductItem("4001039", "BABY JUNIOR 425G & GENTLE SOAP 100G PACK", 8500.0, Color(0xFF8E6AD8)),
-        ProductItem("4000541", "BABY JUNIOR COMFORT SOAP 100 GM", 4500.0, Color(0xFFF26A5B)),
-        ProductItem("4000556", "BABY JUNIOR COMFORT VALUE PACK 100G", 12000.0, Color(0xFFD1DF63)),
-        ProductItem("4000410", "BABY JUNIOR GENTLE SOAP 100 GM", 3500.0, Color(0xFF49C33F)),
-        ProductItem("4000559", "BABY JUNIOR GENTLE VALUE PACK 100G", 5600.0, Color(0xFFB39DDB)),
-        ProductItem("4000411", "BABY JUNIOR HERBAL SOAP 100 GM", 2800.0, Color(0xFF66BB6A)),
-        ProductItem("4000561", "BABY JUNIOR HERBAL VALUE PACK 100G", 7500.0, Color(0xFFF06292)),
-        ProductItem("4000540", "BABY JUNIOR JELLY 200G + POWDER 25G", 9500.0, Color(0xFFFFF176))
-    )
-
-    // Filter list based on selected brand pill and active search string
-    val filteredProducts = productList.filter { product ->
-        product.name.contains(selectedBrand, ignoreCase = true) &&
-                product.name.contains(search, ignoreCase = true)
+    LaunchedEffect(routeId) {
+        viewModel.loadInitialData(routeId?: "0")
     }
 
     Scaffold(
         topBar = {
             CommonAppBar(
-                title = "Select Products ($customerCode)",
+                title = "Add order",
                 onBackClick = { navController.popBackStack() }
             )
         },
         bottomBar = {
+            val totalGrossPrice = viewModel.getTotalGrossPrice()
             BottomProceedBar(
                 totalGrossAmount = totalGrossPrice,
                 onProceedClick = {
                     if (totalGrossPrice > 0) {
-                        // Pass computed sum forward to your calculation invoice review preview screen
                         navController.navigate("${NavigationScreen.InvoicePreviewScreen.route}/$totalGrossPrice")
                     }
                 }
             )
         }
     ) { padding ->
-
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .background(LightBackground)
         ) {
+            if (uiState.isLoading) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PrimaryBlue)
+            } else if (uiState.errorMessage != null) {
+                Text(
+                    text = uiState.errorMessage ?: "",
+                    color = BrandRed,
+                    modifier = Modifier.padding(spacing.medium).align(Alignment.Center),
+                    textAlign = TextAlign.Center
+                )
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // LIVE BRANDS SLIDER FROM SERVER
+                    Row(
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = spacing.medium, vertical = spacing.medium)
+                    ) {
+                        uiState.brands.forEach { brand ->
+                            val isSelected = brand == uiState.selectedBrand
 
-            // BRANDS - ELEGANT PILLS
-            Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = spacing.medium, vertical = spacing.medium)
-            ) {
-                brands.forEach { brand ->
-                    val isSelected = brand == selectedBrand
+                            Box(
+                                modifier = Modifier
+                                    .padding(end = spacing.small)
+                                    .shadow(elevation = if (isSelected) 4.dp else 0.dp, shape = RoundedCornerShape(50))
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isSelected) Color(0xFF171735) else White)
+                                    .border(width = 1.dp, color = Color(0xFF171735), shape = RoundedCornerShape(50))
+                                    .clickable { viewModel.selectBrand(brand) }
+                                    .padding(horizontal = spacing.large, vertical = spacing.small)
+                            ) {
+                                Text(
+                                    text = brand.brandName,
+                                    color = if (isSelected) White else Color.Black,
+                                    style = typography.titleMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
 
+                    // FLOATING SEARCH DESIGN
                     Box(
                         modifier = Modifier
-                            .padding(end = spacing.small)
-                            .shadow(
-                                elevation = if (isSelected) 4.dp else 0.dp,
-                                shape = RoundedCornerShape(50)
-                            )
-                            .clip(RoundedCornerShape(50))
-                            .background(if (isSelected) Color(0xFF171735) else White)
-                            .border(width = 1.dp, color = Color(0xFF171735), shape = RoundedCornerShape(50))
-                            .clickable { selectedBrand = brand }
-                            .padding(horizontal = spacing.large, vertical = spacing.small)
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.medium)
+                            .shadow(elevation = 2.dp, shape = RoundedCornerShape(spacing.medium))
+                            .background(White, RoundedCornerShape(spacing.medium))
                     ) {
-                        Text(
-                            text = brand,
-                            color = if (isSelected) White else Color.Black,
-                            style = typography.titleMedium,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        OutlinedTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = { viewModel.updateSearchQuery(it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Search products...", color = TextGrey, style = typography.bodyLarge) },
+                            leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = "Search", tint = PrimaryPurple) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFFD9D9D9),
+                                unfocusedBorderColor = Color(0xFFD9D9D9),
+                                focusedContainerColor = White,
+                                unfocusedContainerColor = White
+                            ),
+                            singleLine = true
                         )
                     }
-                }
-            }
 
-            // SEARCH - FLOATING DESIGN
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = spacing.medium)
-                    .shadow(elevation = 2.dp, shape = RoundedCornerShape(spacing.medium))
-                    .background(White, RoundedCornerShape(spacing.medium))
-            ) {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = {
-                        Text("Search products...", color = TextGrey, style = typography.bodyLarge)
-                    },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Default.Search, contentDescription = "Search", tint = PrimaryPurple)
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFD9D9D9),
-                        unfocusedBorderColor = Color(0xFFD9D9D9),
-                        focusedContainerColor = White,
-                        unfocusedContainerColor = White
-                    ),
-                    singleLine = true
-                )
-            }
+                    Spacer(modifier = Modifier.height(spacing.mediumLarge))
 
-            Spacer(modifier = Modifier.height(spacing.mediumLarge))
+                    // DYNAMIC MATERIAL LIST
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = spacing.medium, end = spacing.medium, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(spacing.medium)
+                    ) {
+                        items(uiState.filteredMaterials) { material ->
+                            val addedQuantity = viewModel.cartItems[material.materialId]?.quantity ?: 0
+                            val basePrice = material.materialUomList.firstOrNull()?.price ?: 0.0
 
-            // PRODUCT LIST
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = spacing.medium, end = spacing.medium, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(spacing.medium)
-            ) {
-                items(filteredProducts) { product ->
-                    val addedQuantity = cartItems[product.code]?.quantity ?: 0
-                    ProductCard(
-                        product = product,
-                        addedQuantity = addedQuantity,
-                        onClick = {
-                            selectedProduct = product
-                            showDialog = true
+                            LiveProductCard(
+                                materialName = material.materialName,
+                                materialCode = material.materialCode,
+                                displayPrice = basePrice,
+                                addedQuantity = addedQuantity,
+                                onClick = {
+                                    selectedMaterial = material
+                                    showDialog = true
+                                }
+                            )
                         }
-                    )
+                    }
                 }
             }
         }
     }
 
-    // POPUP DIALOG
-    if (showDialog && selectedProduct != null) {
-        val existingItem = cartItems[selectedProduct!!.code]
-        AddProductDialog(
-            product = selectedProduct!!,
+    // INTERACTIVE QUANTITY / MULTI-UOM DIALOG PANEL
+    if (showDialog && selectedMaterial != null) {
+        val existingItem = viewModel.cartItems[selectedMaterial!!.materialId]
+        AddLiveProductDialog(
+            material = selectedMaterial!!,
             initialQty = existingItem?.quantity ?: 1,
-            initialUnit = existingItem?.selectedUnit ?: "Pcs",
+            initialUnitName = existingItem?.selectedUnitName ?: selectedMaterial!!.materialUomList.firstOrNull()?.name ?: "Pcs",
             onDismiss = { showDialog = false },
             onConfirm = { calculatedCartItem ->
-                if (calculatedCartItem.quantity > 0) {
-                    cartItems[selectedProduct!!.code] = calculatedCartItem
-                } else {
-                    cartItems.remove(selectedProduct!!.code)
-                }
+                viewModel.updateCart(selectedMaterial!!.materialId, calculatedCartItem)
                 showDialog = false
             }
         )
@@ -226,18 +197,19 @@ fun AddStockScreen(
 }
 
 @Composable
-fun ProductCard(
-    product: ProductItem,
+fun LiveProductCard(
+    materialName: String,
+    materialCode: String,
+    displayPrice: Double,
     addedQuantity: Int,
     onClick: () -> Unit
 ) {
     val spacing = MaterialTheme.appSpacing
     val typography = MaterialTheme.typography
+    val fallbackColor = Color(0xFF8E6AD8)
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
         shape = RoundedCornerShape(spacing.medium),
         colors = CardDefaults.cardColors(containerColor = White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -250,12 +222,12 @@ fun ProductCard(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(RoundedCornerShape(spacing.small))
-                    .background(product.color.copy(alpha = 0.12f)),
+                    .background(fallbackColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = product.name.take(1),
-                    color = product.color,
+                    text = materialName.take(1),
+                    color = fallbackColor,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -263,23 +235,19 @@ fun ProductCard(
 
             Spacer(modifier = Modifier.width(spacing.medium))
 
+            var style = typography.titleMedium.copy(lineHeight = 20.sp)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = product.name,
-                    style = typography.titleMedium.copy(lineHeight = 20.sp),
+                    text = materialName,
                     color = TextBlack,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-
                 Spacer(modifier = Modifier.height(spacing.extraSmall))
-
-                Text(text = "Ref: ${product.code}", style = typography.labelSmall, color = TextGrey)
-
+                Text(text = "Ref: $materialCode", style = typography.labelSmall, color = TextGrey)
                 Spacer(modifier = Modifier.height(spacing.extraSmall))
-
                 Text(
-                    text = "UGX ${product.basePrice}",
+                    text = "UGX %,.0f".format(displayPrice),
                     style = typography.titleMedium,
                     color = PrimaryBlue,
                     fontWeight = FontWeight.Bold
@@ -288,7 +256,6 @@ fun ProductCard(
 
             Spacer(modifier = Modifier.width(spacing.small))
 
-            // Show active counter badge or an Add icon button
             Box(
                 modifier = Modifier
                     .size(36.dp)
@@ -297,19 +264,9 @@ fun ProductCard(
                 contentAlignment = Alignment.Center
             ) {
                 if (addedQuantity > 0) {
-                    Text(
-                        text = addedQuantity.toString(),
-                        color = White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
+                    Text(text = addedQuantity.toString(), color = White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 } else {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add to Cart",
-                        tint = PrimaryPurple,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add", tint = PrimaryPurple, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -318,28 +275,24 @@ fun ProductCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddProductDialog(
-    product: ProductItem,
+fun AddLiveProductDialog(
+    material: MaterialDetail,
     initialQty: Int,
-    initialUnit: String,
+    initialUnitName: String,
     onDismiss: () -> Unit,
-    onConfirm: (CartItem) -> Unit
+    onConfirm: (LiveCartItem) -> Unit
 ) {
     val spacing = MaterialTheme.appSpacing
     val typography = MaterialTheme.typography
 
     var qty by remember { mutableStateOf(initialQty.toString()) }
-    var selectedUnit by remember { mutableStateOf(initialUnit) }
-    val units = listOf("Pcs", "Box", "Pack")
+    var selectedUnitName by remember { mutableStateOf(initialUnitName) }
     var expanded by remember { mutableStateOf(false) }
 
-    // Map wholesale pricing multipliers derived from business logic configurations
-    val unitMultiplier = when (selectedUnit) {
-        "Box" -> 12
-        "Pack" -> 6
-        else -> 1
-    }
-    val calculatedUnitPrice = product.basePrice * unitMultiplier
+    // Parse configuration mappings safely from matching item list data
+    val selectedUomObj = material.materialUomList.firstOrNull { it.name == selectedUnitName }
+        ?: material.materialUomList.firstOrNull()
+    val calculatedUnitPrice = selectedUomObj?.price ?: 0.0
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -349,7 +302,7 @@ fun AddProductDialog(
         shape = RoundedCornerShape(spacing.mediumLarge),
         text = {
             Column {
-                Text(text = product.name, style = typography.titleLarge, color = TextBlack)
+                Text(text = material.materialName, style = typography.titleLarge, color = TextBlack)
                 Spacer(modifier = Modifier.height(spacing.large))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -358,7 +311,7 @@ fun AddProductDialog(
                         onExpandedChange = { expanded = !expanded }
                     ) {
                         OutlinedTextField(
-                            value = selectedUnit,
+                            value = selectedUnitName,
                             onValueChange = {},
                             readOnly = true,
                             modifier = Modifier.menuAnchor().width(110.dp),
@@ -371,11 +324,11 @@ fun AddProductDialog(
                             onDismissRequest = { expanded = false },
                             modifier = Modifier.background(White)
                         ) {
-                            units.forEach { unit ->
+                            material.materialUomList.forEach { uom ->
                                 DropdownMenuItem(
-                                    text = { Text(unit) },
+                                    text = { Text(uom.name) },
                                     onClick = {
-                                        selectedUnit = unit
+                                        selectedUnitName = uom.name
                                         expanded = false
                                     }
                                 )
@@ -395,22 +348,18 @@ fun AddProductDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
                         leadingIcon = {
-                            IconButton(
-                                onClick = {
-                                    val current = qty.toIntOrNull() ?: 0
-                                    if (current > 0) qty = (current - 1).toString()
-                                }
-                            ) {
+                            IconButton(onClick = {
+                                val current = qty.toIntOrNull() ?: 0
+                                if (current > 0) qty = (current - 1).toString()
+                            }) {
                                 Icon(imageVector = Icons.Default.Remove, contentDescription = "Decrease", tint = TextGrey)
                             }
                         },
                         trailingIcon = {
-                            IconButton(
-                                onClick = {
-                                    val current = qty.toIntOrNull() ?: 0
-                                    qty = (current + 1).toString()
-                                }
-                            ) {
+                            IconButton(onClick = {
+                                val current = qty.toIntOrNull() ?: 0
+                                qty = (current + 1).toString()
+                            }) {
                                 Icon(imageVector = Icons.Default.Add, contentDescription = "Increase", tint = PrimaryBlue)
                             }
                         }
@@ -419,11 +368,11 @@ fun AddProductDialog(
 
                 Spacer(modifier = Modifier.height(spacing.mediumLarge))
 
-                Text(text = "Price per Unit (${selectedUnit}):", style = typography.bodyLarge, color = TextGrey)
+                Text(text = "Price per Unit (${selectedUnitName}):", style = typography.bodyLarge, color = TextGrey)
                 Spacer(modifier = Modifier.height(spacing.extraSmall))
 
                 OutlinedTextField(
-                    value = "UGX $calculatedUnitPrice",
+                    value = "UGX %,.0f".format(calculatedUnitPrice),
                     onValueChange = {},
                     modifier = Modifier.fillMaxWidth(),
                     readOnly = true,
@@ -453,12 +402,11 @@ fun AddProductDialog(
                         onClick = {
                             val finalQty = qty.toIntOrNull() ?: 0
                             onConfirm(
-                                CartItem(
-                                    product = product,
+                                LiveCartItem(
+                                    material = material,
                                     quantity = finalQty,
-                                    selectedUnit = selectedUnit,
-                                    unitMultiplier = unitMultiplier,
-                                    finalUnitPrice = calculatedUnitPrice
+                                    selectedUnitName = selectedUnitName,
+                                    finalPrice = calculatedUnitPrice
                                 )
                             )
                         },

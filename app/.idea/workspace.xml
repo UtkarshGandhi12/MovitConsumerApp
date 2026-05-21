@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="NONE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="f13bfb82-120f-4522-a479-74fb17bdaf0d" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/core/utils/PreferenceManager.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/data/model/LoginModels.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/data/network/ApiService.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/data/network/RetrofitClient.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/auth/LoginScreen.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/auth/LoginViewModel.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/res/drawable/ic_movit_icon.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.idea/deploymentTargetSelector.xml" beforeDir="false" afterPath="$PROJECT_DIR$/../.idea/deploymentTargetSelector.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/../.idea/gradle.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/../.idea/misc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/AndroidManifest.xml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/AndroidManifest.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/consumer/ConsumerMainSCreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/consumer/ConsumerMainSCreen.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/consumer/StockScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/consumer/StockScreen.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/navigation/AppNavHost.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/navigation/AppNavHost.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/navigation/NavigationScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/presentation/navigation/NavigationScreen.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/ui/theme/Color.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/elitesoft/consumer/ui/theme/Color.kt" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="ClangdSettings">
+    <option name="formatViaClangd" value="false" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$/.." />
+  </component>
+  <component name="ProjectColorInfo"><![CDATA[{
+  "associatedIndex": 7
+}]]></component>
+  <component name="ProjectId" id="3DynuWiZCcXHLvaE56CYw45ejiO" />
+  <component name="ProjectViewState">
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.cidr.known.project.marker": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.readMode.enableVisualFormatting": "true",
+    "android.gradle.sync.needed": "true",
+    "cf.first.check.clang-format": "false",
+    "cidr.known.project.marker": "true",
+    "dart.analysis.tool.window.visible": "false",
+    "git-widget-placeholder": "ug-code",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "C:/Users/pc/AndroidStudioProjects/Movit Consumer B2C copy/Movit Consumer B2C/Customer/app",
+    "show.migrate.to.gradle.popup": "false"
+  }
+}]]></component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="f13bfb82-120f-4522-a479-74fb17bdaf0d" name="Changes" comment="" />
+      <created>1779263399954</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1779263399954</updated>
+    </task>
+    <servers />
+  </component>
+</project>
