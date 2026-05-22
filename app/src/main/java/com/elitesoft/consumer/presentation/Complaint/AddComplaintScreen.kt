@@ -1,5 +1,15 @@
 package com.elitesoft.consumer.presentation.complaint
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Environment
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,18 +26,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.navigation.NavController
-import androidx.navigation.compose.rememberNavController
+import coil.compose.AsyncImage
 import com.elitesoft.consumer.core.components.CommonAppBar
 import com.elitesoft.consumer.core.components.AppInput
 import com.elitesoft.consumer.core.components.CommonButton
 import com.elitesoft.consumer.ui.theme.*
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.*
 
 @Composable
 fun AddComplaintScreen(
@@ -36,9 +51,75 @@ fun AddComplaintScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
-    var showSubmitConfirmation by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
-    // Submit dialog matching the legacy confirmation popup alert builder
+    var showSubmitConfirmation by remember { mutableStateOf(false) }
+    var tempImageUri by remember { mutableStateOf<Uri?>(null) }
+    var tempFilePath by remember { mutableStateOf("") }
+
+    // Tracks if we need to show a rational explanation or settings dialog
+    var showPermissionRationaleDialog by remember { mutableStateOf(false) }
+
+    // Camera hardware action launcher
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success && tempFilePath.isNotEmpty()) {
+            viewModel.updateImage(tempFilePath)
+        }
+    }
+
+    // Runtime permission validation launcher
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            val (uri, path) = createImageFileUri(context)
+            tempImageUri = uri
+            tempFilePath = path
+            uri?.let { cameraLauncher.launch(it) }
+        } else {
+            val activity = context as? android.app.Activity
+            val shouldShowRationale = activity?.let {
+                ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
+            } ?: false
+
+            if (!shouldShowRationale) {
+                showPermissionRationaleDialog = true
+            } else {
+                Toast.makeText(context, "Camera permission is required to snap photos.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // Permanently Denied / Rationale Dialog box
+    if (showPermissionRationaleDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionRationaleDialog = false },
+            title = { Text("Permission Required", fontFamily = Signika, fontWeight = FontWeight.Bold) },
+            text = { Text("Camera access has been disabled. Please enable it in system settings to attach photos to your complaint.", style = AppTypography.bodyLarge) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showPermissionRationaleDialog = false
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
+                        context.startActivity(intent)
+                    }
+                ) {
+                    Text("Open Settings", color = PrimaryBlue, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPermissionRationaleDialog = false }) {
+                    Text("Cancel", color = TextGrey)
+                }
+            }
+        )
+    }
+
+    // Submit confirmation alert dialog
     if (showSubmitConfirmation) {
         AlertDialog(
             onDismissRequest = { showSubmitConfirmation = false },
@@ -64,12 +145,13 @@ fun AddComplaintScreen(
         )
     }
 
-    val stepTitles = listOf("Capture Image", "Add your complaint", "Review complaint")
+    // Resetting back to 3 distinct step headers
+    val stepTitles = listOf("Capture Image", "Add your complaint", "Review & Confirm")
 
     Scaffold(
         topBar = {
             CommonAppBar(
-                title = stepTitles[uiState.currentStep],
+                title = stepTitles[if (uiState.currentStep > 2) 2 else uiState.currentStep],
                 onBackClick = {
                     if (uiState.currentStep > 0) viewModel.previousStep() else navController.popBackStack()
                 }
@@ -81,12 +163,13 @@ fun AddComplaintScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .navigationBarsPadding()
                 .padding(Spacing.medium)
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(Spacing.mediumLarge)
         ) {
 
-            // --- Step Wizard Bar Progress Indicator ---
+            // --- Updated 3-Step Wizard Progress Bar ---
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -119,7 +202,7 @@ fun AddComplaintScreen(
                 }
             }
 
-            // --- Dynamic Multi-Step Screen Content View Execution ---
+            // --- Dynamic Multi-Step Screen Content Execution ---
             when (uiState.currentStep) {
                 0 -> {
                     // STEP 0: Photo Capture Layout Window
@@ -129,7 +212,20 @@ fun AddComplaintScreen(
                             .height(260.dp)
                             .border(BorderStroke(1.dp, TextBlack.copy(alpha = 0.15f)), Shapes.large)
                             .background(BorderLight.copy(alpha = 0.4f), Shapes.large)
-                            .clickable { viewModel.updateImage("SFA_IMG_${System.currentTimeMillis()}.png") },
+                            .clickable {
+                                val hasCamPermission = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.CAMERA
+                                ) == PackageManager.PERMISSION_GRANTED
+
+                                if (hasCamPermission) {
+                                    val (uri, path) = createImageFileUri(context)
+                                    tempImageUri = uri
+                                    tempFilePath = path
+                                    uri?.let { cameraLauncher.launch(it) }
+                                } else {
+                                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         if (uiState.capturedImageUri.isEmpty()) {
@@ -144,29 +240,46 @@ fun AddComplaintScreen(
                                 Text("Tap to Capture Photo", style = AppTypography.labelLarge, color = TextGrey)
                             }
                         } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                AsyncImage(
+                                    model = uiState.capturedImageUri,
+                                    contentDescription = "Captured Attachment",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+
+                                Row(
                                     modifier = Modifier
-                                        .size(64.dp)
-                                        .background(Color(0xFFE8F5E9), CircleShape),
-                                    contentAlignment = Alignment.Center
+                                        .align(Alignment.BottomStart)
+                                        .padding(Spacing.small)
+                                        .background(Color.Black.copy(alpha = 0.6f), Shapes.small)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = Color(0xFF2E7D32))
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = SuccessGreen,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Tap to retake photo",
+                                        style = AppTypography.labelSmall,
+                                        color = White
+                                    )
                                 }
-                                Spacer(modifier = Modifier.height(Spacing.medium))
-                                Text("Photo Attached", style = AppTypography.titleMedium, color = TextBlack)
-                                Text(uiState.capturedImageUri, style = AppTypography.labelSmall, color = TextGrey)
                             }
                         }
                     }
                 }
 
                 1 -> {
-                    // STEP 1: Form Inputs with corrected parameters
+                    // STEP 1: Form Inputs Form Data
                     AppInput(
                         label = "Select Complaint Type",
                         value = uiState.selectedComplaintType,
-                        onValueChange = {}, // Added to resolve the missing parameter compilation error
+                        onValueChange = {},
                         placeholder = "Choose category type",
                         options = uiState.complaintTypes.map { it.first },
                         onOptionSelected = { selected ->
@@ -178,26 +291,32 @@ fun AddComplaintScreen(
                     AppInput(
                         label = "Select Brand",
                         value = uiState.selectedBrand,
-                        onValueChange = {}, // Added to resolve the missing parameter compilation error
+                        onValueChange = {},
                         placeholder = "Choose brand",
                         options = uiState.brands.map { it.first },
                         onOptionSelected = { selected ->
-                            val match = uiState.brands.first { it.first == selected }
-                            viewModel.selectBrand(match.first, match.second)
+                            val match = uiState.brands.find { it.first == selected }
+                            if (match != null) {
+                                viewModel.selectBrand(match.first, match.second)
+                            }
                         }
                     )
 
-                    if (uiState.selectedBrandId.isNotEmpty()) {
-                        val matchingItems = uiState.itemsByBrand[uiState.selectedBrandId] ?: emptyList()
+                    val currentBrandId = uiState.selectedBrandId.trim()
+                    if (currentBrandId.isNotEmpty()) {
+                        val matchingItems = uiState.itemsByBrand[currentBrandId] ?: emptyList()
+
                         AppInput(
                             label = "Select Item",
                             value = uiState.selectedItem,
-                            onValueChange = {}, // Added to resolve the missing parameter compilation error
+                            onValueChange = {},
                             placeholder = "Choose catalog item",
                             options = matchingItems.map { it.first },
                             onOptionSelected = { selected ->
-                                val match = matchingItems.first { it.first == selected }
-                                viewModel.selectItem(match.first, match.second)
+                                val match = matchingItems.find { it.first == selected }
+                                if (match != null) {
+                                    viewModel.selectItem(match.first, match.second)
+                                }
                             }
                         )
                     }
@@ -205,64 +324,149 @@ fun AddComplaintScreen(
                     AppInput(
                         label = "About Summary",
                         value = uiState.aboutText,
-                        onValueChange = { viewModel.updateAbout(it) }, // Explicit value modifier updates viewmodel state
+                        onValueChange = { viewModel.updateAbout(it) },
                         placeholder = "Brief short description headline"
                     )
 
                     AppInput(
                         label = "Detailed Complaint",
                         value = uiState.descriptionText,
-                        onValueChange = { viewModel.updateDescription(it) }, // Explicit value modifier updates viewmodel state
+                        onValueChange = { viewModel.updateDescription(it) },
                         placeholder = "Write context descriptions regarding your complaints...",
                         isMultiline = true
                     )
                 }
 
-                2 -> {
-                    // STEP 2: Final Confirmation Review View
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = BorderLight.copy(alpha = 0.3f)),
-                        shape = Shapes.large,
-                        modifier = Modifier.fillMaxWidth()
+                else -> {
+                    // STEP 2: Combined Layout containing full preview image AND textual log card details together
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(Spacing.medium),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+                        Text(
+                            text = "Complaint Snapshot",
+                            style = AppTypography.labelLarge,
+                            color = TextGrey,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = BorderLight.copy(alpha = 0.5f)),
+                            shape = Shapes.large,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
                         ) {
-                            ReviewFieldItem("Complaint Type", uiState.selectedComplaintType)
-                            ReviewFieldItem("Selected Brand", uiState.selectedBrand)
-                            ReviewFieldItem("Target Product Sku", uiState.selectedItem)
-                            ReviewFieldItem("Headline Subject", uiState.aboutText)
+                            if (uiState.capturedImageUri.isNotEmpty()) {
+                                AsyncImage(
+                                    model = uiState.capturedImageUri,
+                                    contentDescription = "Full Review Preview Attachment",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("No image captured", style = AppTypography.bodyMedium, color = TextGrey)
+                                }
+                            }
+                        }
 
-                            HorizontalDivider(color = TextBlack.copy(alpha = 0.08f), thickness = 1.dp)
+                        Text(
+                            text = "Verification Details",
+                            style = AppTypography.labelLarge,
+                            color = TextGrey,
+                            fontWeight = FontWeight.SemiBold
+                        )
 
-                            Text("Full Log Description", style = AppTypography.labelSmall, color = TextGrey)
-                            Text(uiState.descriptionText, style = AppTypography.bodyLarge, color = TextBlack)
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = BorderLight.copy(alpha = 0.3f)),
+                            shape = Shapes.large,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(Spacing.medium),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+                            ) {
+                                ReviewFieldItem("Complaint Type", uiState.selectedComplaintType)
+                                ReviewFieldItem("Selected Brand", uiState.selectedBrand)
+                                ReviewFieldItem("Target Product Sku", uiState.selectedItem)
+                                ReviewFieldItem("Headline Subject", uiState.aboutText)
+
+                                HorizontalDivider(color = TextBlack.copy(alpha = 0.08f), thickness = 1.dp)
+
+                                Text("Full Log Description", style = AppTypography.labelSmall, color = TextGrey)
+                                Text(uiState.descriptionText, style = AppTypography.bodyLarge, color = TextBlack)
+                            }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // --- Navigation Direction Button Controls ---
-            CommonButton(
-                text = if (uiState.currentStep == 2) "Submit Complaint" else "Next",
-                isEnabled = when (uiState.currentStep) {
-                    0 -> uiState.capturedImageUri.isNotEmpty()
-                    1 -> uiState.selectedComplaintTypeId.isNotEmpty() && uiState.aboutText.isNotBlank() && uiState.descriptionText.isNotBlank()
-                    else -> true
-                },
-                onClick = {
-                    if (uiState.currentStep == 2) {
-                        showSubmitConfirmation = true
-                    } else {
-                        viewModel.nextStep()
-                    }
+            // --- Updated Bottom Horizontal Navigation Button Row Configuration ---
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.medium)
+            ) {
+                // Button 1: Left-aligned Back Navigation control
+                OutlinedButton(
+                    onClick = {
+                        if (uiState.currentStep > 0) viewModel.previousStep() else navController.popBackStack()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = Shapes.medium,
+                    border = BorderStroke(1.dp, PrimaryBlue),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryBlue)
+                ) {
+                    Text("Back", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
-            )
+
+                // Button 2: Right-aligned Next / Submit Action control
+                val isSubmitStep = uiState.currentStep >= 2
+                CommonButton(
+                    text = if (isSubmitStep) "Submit Complaint" else "Next",
+                    isEnabled = when (uiState.currentStep) {
+                        0 -> uiState.capturedImageUri.isNotEmpty()
+                        1 -> uiState.selectedComplaintTypeId.isNotEmpty() && uiState.aboutText.isNotBlank() && uiState.descriptionText.isNotBlank()
+                        else -> true
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    onClick = {
+                        if (isSubmitStep) {
+                            showSubmitConfirmation = true
+                        } else {
+                            viewModel.nextStep()
+                        }
+                    }
+                )
+            }
         }
     }
+}
+
+private fun createImageFileUri(context: Context): Pair<Uri?, String> {
+    val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+    val storageDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+    val file = File.createTempFile("SFA_IMG_${timestamp}_", ".png", storageDir)
+
+    val uri = try {
+        FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+    } catch (e: Exception) {
+        null
+    }
+    return Pair(uri, file.absolutePath)
 }
 
 @Composable
@@ -274,58 +478,5 @@ private fun ReviewFieldItem(label: String, value: String) {
     ) {
         Text(text = label, style = AppTypography.bodyMedium, color = TextGrey)
         Text(text = value.ifEmpty { "N/A" }, style = AppTypography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = TextBlack)
-    }
-}
-
-// ==========================================
-// FORM FLOW STATE PREVIEWS
-// ==========================================
-
-@Preview(name = "Add Form - Step 0 (Capture Photo)", showBackground = true)
-@Composable
-private fun AddComplaintStepZeroPreview() {
-    B2CTheme {
-        val mockViewModel: ComplaintViewModel = hiltViewModel()
-        ComplaintListScreenEmptyPreview() // Generates initial empty configurations
-        AddComplaintScreen(
-            navController = rememberNavController(),
-            viewModel = mockViewModel
-        )
-    }
-}
-
-@Preview(name = "Add Form - Step 1 (Inputs Form)", showBackground = true)
-@Composable
-private fun AddComplaintStepOnePreview() {
-    B2CTheme {
-        val mockViewModel: ComplaintViewModel = hiltViewModel()
-        mockViewModel.updateImage("sample_image_attached.png")
-        mockViewModel.nextStep() // Programmatically jump to Step 1 Form page layout context
-
-        AddComplaintScreen(
-            navController = rememberNavController(),
-            viewModel = mockViewModel
-        )
-    }
-}
-
-@Preview(name = "Add Form - Step 2 (Review Page)", showBackground = true)
-@Composable
-private fun AddComplaintStepTwoPreview() {
-    B2CTheme {
-        val mockViewModel: ComplaintViewModel = hiltViewModel()
-        mockViewModel.updateImage("sample_image_attached.png")
-        mockViewModel.selectComplaintType("Packaging Damage", "3")
-        mockViewModel.selectBrand("Movit Hair Care", "B1")
-        mockViewModel.selectItem("Movit Gel 250g", "I1")
-        mockViewModel.updateAbout("Broken container caps")
-        mockViewModel.updateDescription("Received cartons containing inventory elements where individual storage cap materials have cracks.")
-        mockViewModel.nextStep() // To Step 1
-        mockViewModel.nextStep() // To Step 2 Review summary screen
-
-        AddComplaintScreen(
-            navController = rememberNavController(),
-            viewModel = mockViewModel
-        )
     }
 }

@@ -88,15 +88,8 @@ fun ComplaintListScreen(
                     contentPadding = PaddingValues(Spacing.medium),
                     verticalArrangement = Arrangement.spacedBy(Spacing.medium)
                 ) {
-                    items(uiState.complaints) { item ->
-                        CommonComplaintCard(
-                            complaintId = item.complaintId,
-                            title = item.title,
-                            status = item.status,
-                            onClick = {
-                                navController.navigate("complaint_details/${item.complaintId}")
-                            }
-                        )
+                    items(uiState.complaints) { complaint ->
+                        CommonComplaintCard(item = complaint)
                     }
                 }
             }

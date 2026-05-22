@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.times
 
 data class StockUiState(
     val brands: List<BrandDetail> = emptyList(),
@@ -87,7 +88,10 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateCart(materialId: Int, cartItem: LiveCartItem) {
-        if (cartItem.quantity > 0) {
+        // FIX: Sum up quantities inside the list, replacing the broken .quantity reference
+        val totalItemsQty = cartItem.uomSelections.sumOf { it.quantity }
+
+        if (totalItemsQty > 0) {
             cartItems[materialId] = cartItem
         } else {
             cartItems.remove(materialId)
@@ -95,14 +99,22 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun getTotalGrossPrice(): Double {
-        return cartItems.values.sumOf { it.finalPrice * it.quantity }
+        return cartItems.values.sumOf { cartItem ->
+            cartItem.uomSelections.sumOf { entry -> entry.unitPrice * entry.quantity }
+        }
     }
 }
 
-// Map the state of items added to order from API UOM lists dynamically
 data class LiveCartItem(
     val material: MaterialDetail,
-    val quantity: Int,
-    val selectedUnitName: String,
-    val finalPrice: Double
+    val uomSelections: List<SelectedUomEntry>
 )
+
+data class SelectedUomEntry(
+    val uomId: Int,
+    val uomName: String,
+    val quantity: Int,
+    val unitPrice: Double,
+    val packingSize: Int
+)
+

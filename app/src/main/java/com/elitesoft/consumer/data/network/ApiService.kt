@@ -1,6 +1,11 @@
 package com.elitesoft.consumer.data.network
 
 import com.elitesoft.consumer.data.model.BrandResponse
+import com.elitesoft.consumer.data.model.ComplaintListRequest
+import com.elitesoft.consumer.data.model.ComplaintListResponse
+import com.elitesoft.consumer.data.model.ComplaintSaveRequest
+import com.elitesoft.consumer.data.model.ComplaintSaveResponse
+import com.elitesoft.consumer.data.model.ComplaintTypeResponse
 import com.elitesoft.consumer.data.model.DashboardRequest
 import com.elitesoft.consumer.data.model.DashboardResponse
 import com.elitesoft.consumer.data.model.MaterialResponse
@@ -40,4 +45,17 @@ interface ApiService {
     suspend fun getCustomerDashboard(
         @Body request: DashboardRequest
     ): Response<DashboardResponse>
+
+    @POST("consumer_complaint_list")
+    suspend fun getConsumerComplaints(
+        @Body request: ComplaintListRequest
+    ): Response<ComplaintListResponse>
+
+    @POST("consumer_complaint_save")
+    suspend fun saveConsumerComplaint(
+        @Body request: ComplaintSaveRequest
+    ): Response<ComplaintSaveResponse>
+
+    @GET("get_comaplaint_type")
+    suspend fun getComplaintTypes(): Response<ComplaintTypeResponse>
 }

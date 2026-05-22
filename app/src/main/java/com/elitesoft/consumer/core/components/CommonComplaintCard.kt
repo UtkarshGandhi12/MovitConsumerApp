@@ -12,81 +12,74 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.elitesoft.consumer.presentation.complaint.ComplaintItem
 import com.elitesoft.consumer.ui.theme.*
 
 @Composable
 fun CommonComplaintCard(
-    complaintId: String,
-    title: String,
-    status: String,
-    onClick: () -> Unit = {},
+    item: ComplaintItem,
     modifier: Modifier = Modifier
 ) {
+    // Mimics the horizontal background envelope shape with margins and custom outer padding
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, BorderLight, Shapes.large)
-            .background(White, Shapes.large)
-            .clickable { onClick() }
-            .padding(Spacing.medium),
-        verticalArrangement = Arrangement.spacedBy(Spacing.mediumSmall)
+            .padding(vertical = 6.dp, horizontal = 10.dp) // Match layout_margin lines
+            .background(White, Shapes.medium)            // @drawable/btn_rectangle_item
+            .border(1.dp, BorderLight, Shapes.medium)
+            .padding(14.dp)                              // Match @dimen/_10sdp vertical padding
     ) {
-        // Top Row: Info and Arrow
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)
-            ) {
-                Text(
-                    text = complaintId,
-                    style = AppTypography.labelSmall,
-                    color = TextGrey
-                )
-                Text(
-                    text = title,
-                    style = AppTypography.bodyLarge,
-                    color = TextBlack
-                )
-            }
+        // 1. Complaint Number Text Log
+        Text(
+            text = "Complaint No : ${item.complaintId}",
+            fontFamily = Signika,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp,
+            color = TextBlack
+        )
 
-            Spacer(modifier = Modifier.width(Spacing.medium))
+        Spacer(modifier = Modifier.height(4.dp)) // Match layout_marginTop="@dimen/_3sdp"
 
-            // Arrow Box
-            Box(
-                modifier = Modifier
-                    .size(Spacing.large)
-                    .background(BorderLight, CircleShape)
-                    .border(1.dp, White, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "View Details",
-                    tint = TextBlack,
-                    modifier = Modifier.size(Spacing.medium)
-                )
-            }
+        // 2. Feedback Text Line Field Log
+        Text(
+            text = "Feedback : ${item.title}",
+            fontFamily = Signika,
+            fontWeight = FontWeight.Normal,
+            fontSize = 14.sp,
+            color = TextBlack
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // 3. Item Text Name Log
+        Text(
+            text = "Item : ${item.itemName}",
+            fontFamily = Signika,
+            fontWeight = FontWeight.Normal,
+            fontSize = 14.sp,
+            color = TextBlack
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // 4. Status Text Level Log Row
+        val statusColor = when (item.status.lowercase()) {
+            "pending" -> PrimaryBlue // matches text color primary theme accent
+            "approved", "resolved" -> SuccessGreen
+            else -> TextGrey
         }
 
-        // Bottom Row: Status Pill
-        Box(
-            modifier = Modifier
-                .background(BorderLight, Shapes.large)
-                .padding(horizontal = Spacing.small, vertical = Spacing.extraSmall),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = status,
-                style = AppTypography.titleMedium,
-                color = TextBlack
-            )
-        }
+        Text(
+            text = "Status : ${item.status}",
+            fontFamily = Signika,
+            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp,
+            color = statusColor
+        )
     }
 }
 
@@ -96,10 +89,8 @@ private fun CommonComplaintCardPreview() {
     B2CTheme {
         Box(modifier = Modifier.padding(Spacing.medium)) {
             CommonComplaintCard(
-                complaintId = "#CMP12345",
-                title = "Damaged Product Received",
-                status = "In Progress",
-                onClick = {}
+                item = TODO(),
+                modifier = TODO()
             )
         }
     }

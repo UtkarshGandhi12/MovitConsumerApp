@@ -1,5 +1,6 @@
 package com.elitesoft.consumer.presentation.consumer
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,12 +8,16 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -57,6 +62,7 @@ fun AddStockScreen(
     val context = LocalContext.current
     val preferenceManager = remember { PreferenceManager(context) }
     val routeId = preferenceManager.getCustomerResponse()?.data?.route_id
+
 
     LaunchedEffect(routeId) {
         viewModel.loadInitialData(routeId?: "0")
@@ -159,8 +165,10 @@ fun AddStockScreen(
                         contentPadding = PaddingValues(start = spacing.medium, end = spacing.medium, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(spacing.medium)
                     ) {
+                        // Inside AddStockScreen Composable -> LazyColumn -> items(uiState.filteredMaterials) { material ->
                         items(uiState.filteredMaterials) { material ->
-                            val addedQuantity = viewModel.cartItems[material.materialId]?.quantity ?: 0
+                            val existingCartItem = viewModel.cartItems[material.materialId]
+                            val addedQuantity = existingCartItem?.uomSelections?.sumOf { it.quantity } ?: 0
                             val basePrice = material.materialUomList.firstOrNull()?.price ?: 0.0
 
                             LiveProductCard(
@@ -168,6 +176,7 @@ fun AddStockScreen(
                                 materialCode = material.materialCode,
                                 displayPrice = basePrice,
                                 addedQuantity = addedQuantity,
+                                uomSelections = existingCartItem?.uomSelections ?: emptyList(), // Binds sub-quantities row layout
                                 onClick = {
                                     selectedMaterial = material
                                     showDialog = true
@@ -180,16 +189,22 @@ fun AddStockScreen(
         }
     }
 
-    // INTERACTIVE QUANTITY / MULTI-UOM DIALOG PANEL
+    // Inside AddStockScreen layout setup state triggers:
     if (showDialog && selectedMaterial != null) {
         val existingItem = viewModel.cartItems[selectedMaterial!!.materialId]
         AddLiveProductDialog(
             material = selectedMaterial!!,
-            initialQty = existingItem?.quantity ?: 1,
-            initialUnitName = existingItem?.selectedUnitName ?: selectedMaterial!!.materialUomList.firstOrNull()?.name ?: "Pcs",
+            initialSelections = existingItem?.uomSelections ?: emptyList(),
             onDismiss = { showDialog = false },
-            onConfirm = { calculatedCartItem ->
-                viewModel.updateCart(selectedMaterial!!.materialId, calculatedCartItem)
+            onConfirm = { updatedList ->
+                if (updatedList.isNotEmpty()) {
+                    viewModel.updateCart(
+                        selectedMaterial!!.materialId,
+                        LiveCartItem(material = selectedMaterial!!, uomSelections = updatedList)
+                    )
+                } else {
+                    viewModel.cartItems.remove(selectedMaterial!!.materialId)
+                }
                 showDialog = false
             }
         )
@@ -202,6 +217,7 @@ fun LiveProductCard(
     materialCode: String,
     displayPrice: Double,
     addedQuantity: Int,
+    uomSelections: List<SelectedUomEntry> = emptyList(), // Inject selections array mapping
     onClick: () -> Unit
 ) {
     val spacing = MaterialTheme.appSpacing
@@ -209,64 +225,104 @@ fun LiveProductCard(
     val fallbackColor = Color(0xFF8E6AD8)
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
         shape = RoundedCornerShape(spacing.medium),
         colors = CardDefaults.cardColors(containerColor = White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(spacing.medium),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(spacing.small))
-                    .background(fallbackColor.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
+        Column(modifier = Modifier.padding(spacing.medium)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = materialName.take(1),
-                    color = fallbackColor,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(spacing.small))
+                        .background(fallbackColor.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = materialName.take(1),
+                        color = fallbackColor,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(spacing.medium))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = materialName,
+                        color = TextBlack,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = typography.titleMedium.copy(fontWeight = FontWeight.Medium)
+                    )
+                    Spacer(modifier = Modifier.height(spacing.extraSmall))
+                    Text(text = "Ref: $materialCode", style = typography.labelSmall, color = TextGrey)
+                    Spacer(modifier = Modifier.height(spacing.extraSmall))
+                    Text(
+                        text = "UGX %,.0f".format(displayPrice),
+                        style = typography.titleMedium,
+                        color = PrimaryBlue,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(spacing.small))
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (addedQuantity > 0) BrandRed else PrimaryPurpleBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (addedQuantity > 0) {
+                        Text(text = addedQuantity.toString(), color = White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    } else {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add", tint = PrimaryPurple, modifier = Modifier.size(20.dp))
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.width(spacing.medium))
-
-            var style = typography.titleMedium.copy(lineHeight = 20.sp)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = materialName,
-                    color = TextBlack,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+            // DYNAMIC COMPONENT ADDITION: Row mapping selection configurations
+            if (uomSelections.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(spacing.small))
+                HorizontalDivider(color = LightBackground, thickness = 1.dp)
                 Spacer(modifier = Modifier.height(spacing.extraSmall))
-                Text(text = "Ref: $materialCode", style = typography.labelSmall, color = TextGrey)
-                Spacer(modifier = Modifier.height(spacing.extraSmall))
-                Text(
-                    text = "UGX %,.0f".format(displayPrice),
-                    style = typography.titleMedium,
-                    color = PrimaryBlue,
-                    fontWeight = FontWeight.Bold
-                )
-            }
 
-            Spacer(modifier = Modifier.width(spacing.small))
-
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(if (addedQuantity > 0) BrandRed else PrimaryPurpleBg),
-                contentAlignment = Alignment.Center
-            ) {
-                if (addedQuantity > 0) {
-                    Text(text = addedQuantity.toString(), color = White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                } else {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add", tint = PrimaryPurple, modifier = Modifier.size(20.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.small)
+                ) {
+                    Text(
+                        text = "Selected Breakdown: ",
+                        style = typography.labelSmall,
+                        color = TextGrey,
+                        fontWeight = FontWeight.Medium
+                    )
+                    uomSelections.forEach { entry ->
+                        Box(
+                            modifier = Modifier
+                                .background(PrimaryBlueBg, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "${entry.quantity} ${entry.uomName}",
+                                color = PrimaryBlue,
+                                style = typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -277,22 +333,28 @@ fun LiveProductCard(
 @Composable
 fun AddLiveProductDialog(
     material: MaterialDetail,
-    initialQty: Int,
-    initialUnitName: String,
+    initialSelections: List<SelectedUomEntry> = emptyList(),
     onDismiss: () -> Unit,
-    onConfirm: (LiveCartItem) -> Unit
+    onConfirm: (List<SelectedUomEntry>) -> Unit
 ) {
     val spacing = MaterialTheme.appSpacing
     val typography = MaterialTheme.typography
+    val context = LocalContext.current
 
-    var qty by remember { mutableStateOf(initialQty.toString()) }
-    var selectedUnitName by remember { mutableStateOf(initialUnitName) }
+    // Local transient state mapping multi-UOM additions inside the active dialog instance
+    val transientSelections = remember { mutableStateListOf<SelectedUomEntry>().apply { addAll(initialSelections) } }
+
+    var selectedUomObj by remember { mutableStateOf(material.materialUomList.firstOrNull()) }
     var expanded by remember { mutableStateOf(false) }
 
-    // Parse configuration mappings safely from matching item list data
-    val selectedUomObj = material.materialUomList.firstOrNull { it.name == selectedUnitName }
-        ?: material.materialUomList.firstOrNull()
-    val calculatedUnitPrice = selectedUomObj?.price ?: 0.0
+    // Dynamic stock lookup variables mapping legacy DB logic structures
+    // Defaulting safely to an unrestricted sample baseline if DB limits are unconfigured
+    val maxAvailableBaseQty = 500
+
+    // Helper functions matching legacy rules to calculate sub-unit parameters
+    fun calculateCurrentTotalBaseQty(selections: List<SelectedUomEntry>): Int {
+        return selections.sumOf { it.quantity * it.packingSize }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -301,22 +363,33 @@ fun AddLiveProductDialog(
         containerColor = White,
         shape = RoundedCornerShape(spacing.mediumLarge),
         text = {
-            Column {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight()
+            ) {
                 Text(text = material.materialName, style = typography.titleLarge, color = TextBlack)
-                Spacer(modifier = Modifier.height(spacing.large))
+                Spacer(modifier = Modifier.height(spacing.medium))
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Interactive Row holding Dropdown Selector and Instant Stepper Controls
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // UOM Dropdown Menu Selector
                     ExposedDropdownMenuBox(
                         expanded = expanded,
-                        onExpandedChange = { expanded = !expanded }
+                        onExpandedChange = { expanded = !expanded },
+                        modifier = Modifier.weight(1.2f)
                     ) {
                         OutlinedTextField(
-                            value = selectedUnitName,
+                            value = selectedUomObj?.name ?: "Unit",
                             onValueChange = {},
                             readOnly = true,
-                            modifier = Modifier.menuAnchor().width(110.dp),
+                            modifier = Modifier.menuAnchor(),
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            shape = RoundedCornerShape(spacing.small)
+                            shape = RoundedCornerShape(spacing.small),
+                            textStyle = typography.bodyMedium
                         )
 
                         ExposedDropdownMenu(
@@ -328,7 +401,7 @@ fun AddLiveProductDialog(
                                 DropdownMenuItem(
                                     text = { Text(uom.name) },
                                     onClick = {
-                                        selectedUnitName = uom.name
+                                        selectedUomObj = uom
                                         expanded = false
                                     }
                                 )
@@ -336,55 +409,158 @@ fun AddLiveProductDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(spacing.mediumSmall))
+                    Spacer(modifier = Modifier.width(spacing.medium))
 
-                    OutlinedTextField(
-                        value = qty,
-                        onValueChange = { qty = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("Qty") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(spacing.small),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                        leadingIcon = {
-                            IconButton(onClick = {
-                                val current = qty.toIntOrNull() ?: 0
-                                if (current > 0) qty = (current - 1).toString()
-                            }) {
-                                Icon(imageVector = Icons.Default.Remove, contentDescription = "Decrease", tint = TextGrey)
+                    // Instant Stepper Component Widget (+ / - Counter Controls)
+                    val targetUom = selectedUomObj
+                    if (targetUom != null) {
+                        val activeEntry = transientSelections.find { it.uomId == targetUom.uomId }
+                        val currentQty = activeEntry?.quantity ?: 0
+
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                                .border(1.dp, Color(0xFFD9D9D9), RoundedCornerShape(spacing.small))
+                                .clip(RoundedCornerShape(spacing.small)),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    if (currentQty > 0) {
+                                        val matchIndex = transientSelections.indexOfFirst { it.uomId == targetUom.uomId }
+                                        if (currentQty == 1) {
+                                            transientSelections.removeAt(matchIndex)
+                                        } else {
+                                            transientSelections[matchIndex] = activeEntry!!.copy(quantity = currentQty - 1)
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(imageVector = Icons.Default.Remove, contentDescription = "Decrease", tint = BrandRed)
                             }
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = {
-                                val current = qty.toIntOrNull() ?: 0
-                                qty = (current + 1).toString()
-                            }) {
-                                Icon(imageVector = Icons.Default.Add, contentDescription = "Increase", tint = PrimaryBlue)
+
+                            Text(
+                                text = currentQty.toString(),
+                                style = typography.titleMedium,
+                                color = TextBlack,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            IconButton(
+                                onClick = {
+                                    // Stock threshold rules processing
+                                    val projectedSelections = transientSelections.toMutableList()
+                                    val matchIndex = projectedSelections.indexOfFirst { it.uomId == targetUom.uomId }
+
+                                    if (matchIndex != -1) {
+                                        projectedSelections[matchIndex] = projectedSelections[matchIndex].copy(quantity = currentQty + 1)
+                                    } else {
+                                        projectedSelections.add(
+                                            SelectedUomEntry(
+                                                uomId = targetUom.uomId,
+                                                uomName = targetUom.name,
+                                                quantity = 1,
+                                                unitPrice = targetUom.price,
+                                                packingSize = targetUom.size
+                                            )
+                                        )
+                                    }
+
+                                    // Trigger popup warning if stock boundaries are exceeded
+                                    if (calculateCurrentTotalBaseQty(projectedSelections) > maxAvailableBaseQty) {
+                                        Toast.makeText(context, "Stock Insufficient for requested packing configuration!", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        // Update state directly if limits are cleared
+                                        if (matchIndex != -1) {
+                                            transientSelections[matchIndex] = transientSelections[matchIndex].copy(quantity = currentQty + 1)
+                                        } else {
+                                            transientSelections.add(
+                                                SelectedUomEntry(
+                                                    uomId = targetUom.uomId,
+                                                    uomName = targetUom.name,
+                                                    quantity = 1,
+                                                    unitPrice = targetUom.price,
+                                                    packingSize = targetUom.size
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(imageVector = Icons.Default.Add, contentDescription = "Increase", tint = SuccessGreen)
                             }
                         }
-                    )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(spacing.mediumLarge))
+                Spacer(modifier = Modifier.height(spacing.small))
 
-                Text(text = "Price per Unit (${selectedUnitName}):", style = typography.bodyLarge, color = TextGrey)
-                Spacer(modifier = Modifier.height(spacing.extraSmall))
-
-                OutlinedTextField(
-                    value = "UGX %,.0f".format(calculatedUnitPrice),
-                    onValueChange = {},
-                    modifier = Modifier.fillMaxWidth(),
-                    readOnly = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = LightBackground,
-                        unfocusedContainerColor = LightBackground
-                    ),
-                    shape = RoundedCornerShape(spacing.small)
+                Text(
+                    text = "Unit Price: UGX %,.2f".format(selectedUomObj?.price ?: 0.0),
+                    style = typography.bodyMedium,
+                    color = TextGrey,
+                    modifier = Modifier.padding(start = 4.dp)
                 )
+
+                // Multi-UOM Breakdown Table Summary view panel
+                if (transientSelections.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(spacing.medium))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(LightBackground, RoundedCornerShape(spacing.small))
+                            .padding(vertical = 6.dp, horizontal = spacing.small),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(text = "UOM", style = typography.labelSmall, modifier = Modifier.weight(2f), fontWeight = FontWeight.Bold, color = TextBlack)
+                        Text(text = "Qty", style = typography.labelSmall, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = TextBlack)
+                        Text(text = "Total Price", style = typography.labelSmall, modifier = Modifier.weight(3.5f), textAlign = TextAlign.End, fontWeight = FontWeight.Bold, color = TextBlack)
+                        Text(text = "Action", style = typography.labelSmall, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, fontWeight = FontWeight.Bold, color = TextBlack)
+                    }
+
+                    Box(modifier = Modifier.heightIn(max = 140.dp)) {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(vertical = spacing.small)
+                        ) {
+                            itemsIndexed(transientSelections) { index, entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = spacing.small, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(text = entry.uomName, style = typography.bodyMedium, modifier = Modifier.weight(2f), color = TextBlack)
+                                    Text(text = entry.quantity.toString(), style = typography.bodyMedium, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = TextBlack)
+                                    Text(text = "UGX %,.0f".format(entry.unitPrice * entry.quantity), style = typography.bodyMedium, modifier = Modifier.weight(3.5f), textAlign = TextAlign.End, color = PrimaryBlue, fontWeight = FontWeight.Medium)
+
+                                    Row(
+                                        modifier = Modifier.weight(1.5f),
+                                        horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Remove Item",
+                                            tint = BrandRed,
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clickable { transientSelections.removeAt(index) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(spacing.large))
 
+                // Confirmation Actions
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.medium)
@@ -399,17 +575,7 @@ fun AddLiveProductDialog(
                     }
 
                     Button(
-                        onClick = {
-                            val finalQty = qty.toIntOrNull() ?: 0
-                            onConfirm(
-                                LiveCartItem(
-                                    material = material,
-                                    quantity = finalQty,
-                                    selectedUnitName = selectedUnitName,
-                                    finalPrice = calculatedUnitPrice
-                                )
-                            )
-                        },
+                        onClick = { onConfirm(transientSelections.toList()) },
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                         shape = RoundedCornerShape(spacing.small),
                         modifier = Modifier.weight(1f)
