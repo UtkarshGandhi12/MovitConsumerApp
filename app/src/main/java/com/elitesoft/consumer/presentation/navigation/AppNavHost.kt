@@ -10,10 +10,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.elitesoft.consumer.core.utils.PreferenceManager
 import com.elitesoft.consumer.presentation.auth.LoginScreen
 import com.elitesoft.consumer.presentation.complaint.AddComplaintScreen
@@ -26,6 +28,7 @@ import com.elitesoft.consumer.presentation.consumer.ConsumerDashboardScreen
 import com.elitesoft.consumer.presentation.consumer.ConsumerMainScreen
 import com.elitesoft.consumer.presentation.transaction.InvoicePreviewScreen
 import com.elitesoft.consumer.presentation.transaction.OrderListScreen
+import com.elitesoft.consumer.presentation.transaction.SelectedItemState
 import com.elitesoft.consumer.presentation.transaction.TransactionMenuScreen
 
 
@@ -54,7 +57,7 @@ fun AppNavHost(
     val preferenceManager = remember { PreferenceManager(context) }
 
     NavHost(
-        navController = navController, startDestination = NavigationScreen.Login.route,
+        navController = navController, startDestination = NavigationScreen.ConsumerAccountMenu.route,
         // Forward: New screen slides in from right
         enterTransition = {
             slideInHorizontally(initialOffsetX = { it })
@@ -107,9 +110,22 @@ fun AppNavHost(
                 customerCode = customerCode
             )
         }
-        composable( route = "${NavigationScreen.InvoicePreviewScreen.route}/{subTotal}") { backStackEntry ->
-            val subTotal = backStackEntry.arguments?.getString("subTotal")?.toDoubleOrNull() ?: 0.0
-            InvoicePreviewScreen(navController, rawSubTotal = subTotal)
+        composable(
+            route = "${NavigationScreen.InvoicePreviewScreen.route}/{rawSubTotal}",
+            arguments = listOf(navArgument("rawSubTotal") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val rawSubTotal = backStackEntry.arguments?.getString("rawSubTotal")?.toDoubleOrNull() ?: 0.0
+
+            // Extract the saved array bundle safely
+            val selectedItems = navController.previousBackStackEntry
+                ?.savedStateHandle
+                ?.get<List<SelectedItemState>>("selected_items_key") ?: emptyList()
+
+            InvoicePreviewScreen(
+                navController = navController,
+                rawSubTotal = rawSubTotal,
+                selectedItems = selectedItems
+            )
         }
         composable(NavigationScreen.ComplaintListScreen.route) {
             val complaintViewModel: ComplaintViewModel = hiltViewModel()

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
@@ -50,17 +51,13 @@ fun AddComplaintScreen(
     viewModel: ComplaintViewModel
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val scrollState = rememberScrollState()
     val context = LocalContext.current
 
     var showSubmitConfirmation by remember { mutableStateOf(false) }
     var tempImageUri by remember { mutableStateOf<Uri?>(null) }
     var tempFilePath by remember { mutableStateOf("") }
-
-    // Tracks if we need to show a rational explanation or settings dialog
     var showPermissionRationaleDialog by remember { mutableStateOf(false) }
 
-    // Camera hardware action launcher
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
@@ -69,7 +66,6 @@ fun AddComplaintScreen(
         }
     }
 
-    // Runtime permission validation launcher
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -83,7 +79,6 @@ fun AddComplaintScreen(
             val shouldShowRationale = activity?.let {
                 ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
             } ?: false
-
             if (!shouldShowRationale) {
                 showPermissionRationaleDialog = true
             } else {
@@ -92,7 +87,33 @@ fun AddComplaintScreen(
         }
     }
 
-    // Permanently Denied / Rationale Dialog box
+    AddComplaintContent(
+        uiState = uiState,
+        onBackClick = {
+            if (uiState.currentStep > 0) viewModel.previousStep() else navController.popBackStack()
+        },
+        onCaptureClick = {
+            val hasCamPermission = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasCamPermission) {
+                val (uri, path) = createImageFileUri(context)
+                tempImageUri = uri
+                tempFilePath = path
+                uri?.let { cameraLauncher.launch(it) }
+            } else {
+                permissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+        },
+        onComplaintTypeSelected = { name, id -> viewModel.selectComplaintType(name, id) },
+        onBrandSelected = { name, id -> viewModel.selectBrand(name, id) },
+        onItemSelected = { name, id -> viewModel.selectItem(name, id) },
+        onAboutChange = { viewModel.updateAbout(it) },
+        onDescriptionChange = { viewModel.updateDescription(it) },
+        onNextClick = { viewModel.nextStep() },
+        onSubmitClick = { showSubmitConfirmation = true }
+    )
+
     if (showPermissionRationaleDialog) {
         AlertDialog(
             onDismissRequest = { showPermissionRationaleDialog = false },
@@ -119,7 +140,6 @@ fun AddComplaintScreen(
         )
     }
 
-    // Submit confirmation alert dialog
     if (showSubmitConfirmation) {
         AlertDialog(
             onDismissRequest = { showSubmitConfirmation = false },
@@ -144,17 +164,29 @@ fun AddComplaintScreen(
             }
         )
     }
+}
 
-    // Resetting back to 3 distinct step headers
+@Composable
+fun AddComplaintContent(
+    uiState: ComplaintUiState,
+    onBackClick: () -> Unit,
+    onCaptureClick: () -> Unit,
+    onComplaintTypeSelected: (String, String) -> Unit,
+    onBrandSelected: (String, String) -> Unit,
+    onItemSelected: (String, String) -> Unit,
+    onAboutChange: (String) -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    onNextClick: () -> Unit,
+    onSubmitClick: () -> Unit
+) {
+    val scrollState = rememberScrollState()
     val stepTitles = listOf("Capture Image", "Add your complaint", "Review & Confirm")
 
     Scaffold(
         topBar = {
             CommonAppBar(
                 title = stepTitles[if (uiState.currentStep > 2) 2 else uiState.currentStep],
-                onBackClick = {
-                    if (uiState.currentStep > 0) viewModel.previousStep() else navController.popBackStack()
-                }
+                onBackClick = onBackClick
             )
         },
         containerColor = White
@@ -168,8 +200,7 @@ fun AddComplaintScreen(
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(Spacing.mediumLarge)
         ) {
-
-            // --- Updated 3-Step Wizard Progress Bar ---
+            // Wizard Progress Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -202,30 +233,15 @@ fun AddComplaintScreen(
                 }
             }
 
-            // --- Dynamic Multi-Step Screen Content Execution ---
             when (uiState.currentStep) {
                 0 -> {
-                    // STEP 0: Photo Capture Layout Window
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(260.dp)
                             .border(BorderStroke(1.dp, TextBlack.copy(alpha = 0.15f)), Shapes.large)
                             .background(BorderLight.copy(alpha = 0.4f), Shapes.large)
-                            .clickable {
-                                val hasCamPermission = ContextCompat.checkSelfPermission(
-                                    context, Manifest.permission.CAMERA
-                                ) == PackageManager.PERMISSION_GRANTED
-
-                                if (hasCamPermission) {
-                                    val (uri, path) = createImageFileUri(context)
-                                    tempImageUri = uri
-                                    tempFilePath = path
-                                    uri?.let { cameraLauncher.launch(it) }
-                                } else {
-                                    permissionLauncher.launch(Manifest.permission.CAMERA)
-                                }
-                            },
+                            .clickable { onCaptureClick() },
                         contentAlignment = Alignment.Center
                     ) {
                         if (uiState.capturedImageUri.isEmpty()) {
@@ -247,7 +263,6 @@ fun AddComplaintScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
                                 )
-
                                 Row(
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
@@ -256,26 +271,15 @@ fun AddComplaintScreen(
                                         .padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = SuccessGreen,
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                                    Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Tap to retake photo",
-                                        style = AppTypography.labelSmall,
-                                        color = White
-                                    )
+                                    Text(text = "Tap to retake photo", style = AppTypography.labelSmall, color = White)
                                 }
                             }
                         }
                     }
                 }
-
                 1 -> {
-                    // STEP 1: Form Inputs Form Data
                     AppInput(
                         label = "Select Complaint Type",
                         value = uiState.selectedComplaintType,
@@ -284,10 +288,9 @@ fun AddComplaintScreen(
                         options = uiState.complaintTypes.map { it.first },
                         onOptionSelected = { selected ->
                             val match = uiState.complaintTypes.first { it.first == selected }
-                            viewModel.selectComplaintType(match.first, match.second)
+                            onComplaintTypeSelected(match.first, match.second)
                         }
                     )
-
                     AppInput(
                         label = "Select Brand",
                         value = uiState.selectedBrand,
@@ -296,16 +299,12 @@ fun AddComplaintScreen(
                         options = uiState.brands.map { it.first },
                         onOptionSelected = { selected ->
                             val match = uiState.brands.find { it.first == selected }
-                            if (match != null) {
-                                viewModel.selectBrand(match.first, match.second)
-                            }
+                            if (match != null) onBrandSelected(match.first, match.second)
                         }
                     )
-
                     val currentBrandId = uiState.selectedBrandId.trim()
                     if (currentBrandId.isNotEmpty()) {
                         val matchingItems = uiState.itemsByBrand[currentBrandId] ?: emptyList()
-
                         AppInput(
                             label = "Select Item",
                             value = uiState.selectedItem,
@@ -314,48 +313,34 @@ fun AddComplaintScreen(
                             options = matchingItems.map { it.first },
                             onOptionSelected = { selected ->
                                 val match = matchingItems.find { it.first == selected }
-                                if (match != null) {
-                                    viewModel.selectItem(match.first, match.second)
-                                }
+                                if (match != null) onItemSelected(match.first, match.second)
                             }
                         )
                     }
-
                     AppInput(
                         label = "About Summary",
                         value = uiState.aboutText,
-                        onValueChange = { viewModel.updateAbout(it) },
+                        onValueChange = onAboutChange,
                         placeholder = "Brief short description headline"
                     )
-
                     AppInput(
                         label = "Detailed Complaint",
                         value = uiState.descriptionText,
-                        onValueChange = { viewModel.updateDescription(it) },
+                        onValueChange = onDescriptionChange,
                         placeholder = "Write context descriptions regarding your complaints...",
                         isMultiline = true
                     )
                 }
-
                 else -> {
-                    // STEP 2: Combined Layout containing full preview image AND textual log card details together
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(Spacing.medium)
                     ) {
-                        Text(
-                            text = "Complaint Snapshot",
-                            style = AppTypography.labelLarge,
-                            color = TextGrey,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
+                        Text(text = "Complaint Snapshot", style = AppTypography.labelLarge, color = TextGrey, fontWeight = FontWeight.SemiBold)
                         Card(
                             colors = CardDefaults.cardColors(containerColor = BorderLight.copy(alpha = 0.5f)),
                             shape = Shapes.large,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(220.dp)
+                            modifier = Modifier.fillMaxWidth().height(220.dp)
                         ) {
                             if (uiState.capturedImageUri.isNotEmpty()) {
                                 AsyncImage(
@@ -365,22 +350,12 @@ fun AddComplaintScreen(
                                     contentScale = ContentScale.Fit
                                 )
                             } else {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text("No image captured", style = AppTypography.bodyMedium, color = TextGrey)
                                 }
                             }
                         }
-
-                        Text(
-                            text = "Verification Details",
-                            style = AppTypography.labelLarge,
-                            color = TextGrey,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
+                        Text(text = "Verification Details", style = AppTypography.labelLarge, color = TextGrey, fontWeight = FontWeight.SemiBold)
                         Card(
                             colors = CardDefaults.cardColors(containerColor = BorderLight.copy(alpha = 0.3f)),
                             shape = Shapes.large,
@@ -394,9 +369,7 @@ fun AddComplaintScreen(
                                 ReviewFieldItem("Selected Brand", uiState.selectedBrand)
                                 ReviewFieldItem("Target Product Sku", uiState.selectedItem)
                                 ReviewFieldItem("Headline Subject", uiState.aboutText)
-
                                 HorizontalDivider(color = TextBlack.copy(alpha = 0.08f), thickness = 1.dp)
-
                                 Text("Full Log Description", style = AppTypography.labelSmall, color = TextGrey)
                                 Text(uiState.descriptionText, style = AppTypography.bodyLarge, color = TextBlack)
                             }
@@ -407,27 +380,19 @@ fun AddComplaintScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- Updated Bottom Horizontal Navigation Button Row Configuration ---
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.medium)
             ) {
-                // Button 1: Left-aligned Back Navigation control
                 OutlinedButton(
-                    onClick = {
-                        if (uiState.currentStep > 0) viewModel.previousStep() else navController.popBackStack()
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
+                    onClick = onBackClick,
+                    modifier = Modifier.weight(1f).height(48.dp),
                     shape = Shapes.medium,
                     border = BorderStroke(1.dp, PrimaryBlue),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryBlue)
                 ) {
                     Text("Back", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
-
-                // Button 2: Right-aligned Next / Submit Action control
                 val isSubmitStep = uiState.currentStep >= 2
                 CommonButton(
                     text = if (isSubmitStep) "Submit Complaint" else "Next",
@@ -436,16 +401,8 @@ fun AddComplaintScreen(
                         1 -> uiState.selectedComplaintTypeId.isNotEmpty() && uiState.aboutText.isNotBlank() && uiState.descriptionText.isNotBlank()
                         else -> true
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
-                    onClick = {
-                        if (isSubmitStep) {
-                            showSubmitConfirmation = true
-                        } else {
-                            viewModel.nextStep()
-                        }
-                    }
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    onClick = { if (isSubmitStep) onSubmitClick() else onNextClick() }
                 )
             }
         }
@@ -456,13 +413,8 @@ private fun createImageFileUri(context: Context): Pair<Uri?, String> {
     val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
     val storageDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
     val file = File.createTempFile("SFA_IMG_${timestamp}_", ".png", storageDir)
-
     val uri = try {
-        FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     } catch (e: Exception) {
         null
     }
@@ -478,5 +430,73 @@ private fun ReviewFieldItem(label: String, value: String) {
     ) {
         Text(text = label, style = AppTypography.bodyMedium, color = TextGrey)
         Text(text = value.ifEmpty { "N/A" }, style = AppTypography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = TextBlack)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AddComplaintStep0Preview() {
+    B2CTheme {
+        AddComplaintContent(
+            uiState = ComplaintUiState(currentStep = 0),
+            onBackClick = {},
+            onCaptureClick = {},
+            onComplaintTypeSelected = { _, _ -> },
+            onBrandSelected = { _, _ -> },
+            onItemSelected = { _, _ -> },
+            onAboutChange = {},
+            onDescriptionChange = {},
+            onNextClick = {},
+            onSubmitClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AddComplaintStep1Preview() {
+    B2CTheme {
+        AddComplaintContent(
+            uiState = ComplaintUiState(
+                currentStep = 1,
+                selectedBrand = "Movit Hair Care",
+                selectedBrandId = "B1"
+            ),
+            onBackClick = {},
+            onCaptureClick = {},
+            onComplaintTypeSelected = { _, _ -> },
+            onBrandSelected = { _, _ -> },
+            onItemSelected = { _, _ -> },
+            onAboutChange = {},
+            onDescriptionChange = {},
+            onNextClick = {},
+            onSubmitClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AddComplaintStep2Preview() {
+    B2CTheme {
+        AddComplaintContent(
+            uiState = ComplaintUiState(
+                currentStep = 2,
+                selectedComplaintType = "Packaging Damage",
+                selectedBrand = "Movit Hair Care",
+                selectedItem = "Movit Gel 250g",
+                aboutText = "Broken Lids",
+                descriptionText = "Received 2 cartons with broken lids during delivery."
+            ),
+            onBackClick = {},
+            onCaptureClick = {},
+            onComplaintTypeSelected = { _, _ -> },
+            onBrandSelected = { _, _ -> },
+            onItemSelected = { _, _ -> },
+            onAboutChange = {},
+            onDescriptionChange = {},
+            onNextClick = {},
+            onSubmitClick = {}
+        )
     }
 }

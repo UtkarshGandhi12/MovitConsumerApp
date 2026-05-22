@@ -43,6 +43,7 @@ import com.elitesoft.consumer.core.components.CommonAppBar
 import com.elitesoft.consumer.core.utils.PreferenceManager
 import com.elitesoft.consumer.data.model.MaterialDetail
 import com.elitesoft.consumer.presentation.navigation.NavigationScreen
+import com.elitesoft.consumer.presentation.transaction.SelectedItemState
 import com.elitesoft.consumer.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +82,25 @@ fun AddStockScreen(
                 totalGrossAmount = totalGrossPrice,
                 onProceedClick = {
                     if (totalGrossPrice > 0) {
+                        // 1. Flatten the cart selections so each UOM entry becomes a separate item row
+                        val itemsToPreview = viewModel.cartItems.values.flatMap { cartItem ->
+                            cartItem.uomSelections.map { uomEntry ->
+                                SelectedItemState(
+                                    materialId = cartItem.material.materialId,
+                                    // Append the UOM name to the title so users can see exactly what they selected
+                                    materialName = "${cartItem.material.materialName} (${uomEntry.uomName})",
+                                    materialCode = cartItem.material.materialCode,
+                                    quantity = uomEntry.quantity,
+                                    unitPrice = uomEntry.unitPrice,
+                                    lineTotal = uomEntry.quantity * uomEntry.unitPrice
+                                )
+                            }
+                        }
+
+                        // 2. Save the compiled list to the navigation back stack handle
+                        navController.currentBackStackEntry?.savedStateHandle?.set("selected_items_key", itemsToPreview)
+
+                        // 3. Execute standard forward navigation with total price
                         navController.navigate("${NavigationScreen.InvoicePreviewScreen.route}/$totalGrossPrice")
                     }
                 }
