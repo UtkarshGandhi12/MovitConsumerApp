@@ -9,6 +9,8 @@ import com.elitesoft.consumer.data.model.ComplaintTypeResponse
 import com.elitesoft.consumer.data.model.DashboardRequest
 import com.elitesoft.consumer.data.model.DashboardResponse
 import com.elitesoft.consumer.data.model.MaterialResponse
+import com.elitesoft.consumer.data.model.OrderSaveRequest
+import com.elitesoft.consumer.data.model.OrderSaveResponse
 import com.elitesoft.consumer.data.model.RouteOrderRequest
 import com.elitesoft.consumer.data.model.RouteOrderResponse
 import com.elitesoft.consumer.data.model.SendOtpRequest
@@ -58,4 +60,9 @@ interface ApiService {
 
     @GET("get_comaplaint_type")
     suspend fun getComplaintTypes(): Response<ComplaintTypeResponse>
+
+    @POST("save_customer_route_order")
+    suspend fun saveCustomerRouteOrder(
+        @Body request: OrderSaveRequest
+    ): Response<OrderSaveResponse>
 }

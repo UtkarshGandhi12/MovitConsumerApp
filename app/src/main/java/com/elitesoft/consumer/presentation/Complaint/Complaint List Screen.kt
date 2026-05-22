@@ -18,7 +18,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.elitesoft.consumer.core.components.CommonAppBar
@@ -33,13 +32,33 @@ fun ComplaintListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    ComplaintListContent(
+        uiState = uiState,
+        onBackClick = { navController.popBackStack() },
+        onSyncClick = { viewModel.syncComplaintsFromServer() },
+        onAddClick = { navController.navigate(NavigationScreen.AddComplaintScreen.route) },
+        onComplaintClick = { complaint ->
+            // Handle complaint click if needed, e.g., navigate to details
+            // navController.navigate("complaint_details/${complaint.complaintId}")
+        }
+    )
+}
+
+@Composable
+fun ComplaintListContent(
+    uiState: ComplaintUiState,
+    onBackClick: () -> Unit,
+    onSyncClick: () -> Unit,
+    onAddClick: () -> Unit,
+    onComplaintClick: (ComplaintItem) -> Unit
+) {
     Scaffold(
         topBar = {
             CommonAppBar(
                 title = "Complaint Feedback",
-                onBackClick = { navController.popBackStack() },
+                onBackClick = onBackClick,
                 trailingContent = {
-                    IconButton(onClick = { viewModel.syncComplaintsFromServer() }) {
+                    IconButton(onClick = onSyncClick) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Sync",
@@ -51,7 +70,7 @@ fun ComplaintListScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { navController.navigate(NavigationScreen.AddComplaintScreen.route) },
+                onClick = onAddClick,
                 containerColor = PrimaryBlue,
                 contentColor = White,
                 shape = Shapes.large
@@ -72,7 +91,6 @@ fun ComplaintListScreen(
                     color = PrimaryBlue
                 )
             } else if (uiState.complaints.isEmpty()) {
-                // Equivalent to legacy txtNoContain display visibility toggle
                 Text(
                     text = "No Complaints found.",
                     style = AppTypography.bodyLarge.copy(color = TextGrey, fontSize = 18.sp),
@@ -89,7 +107,10 @@ fun ComplaintListScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.medium)
                 ) {
                     items(uiState.complaints) { complaint ->
-                        CommonComplaintCard(item = complaint)
+                        CommonComplaintCard(
+                            item = complaint,
+                            onClick = { onComplaintClick(complaint) }
+                        )
                     }
                 }
             }
@@ -105,22 +126,57 @@ fun ComplaintListScreen(
 @Composable
 private fun ComplaintListScreenPopulatedPreview() {
     B2CTheme {
-        val complaintViewModel: ComplaintViewModel = hiltViewModel()
-        ComplaintListScreen(
-            navController = rememberNavController(),
-            viewModel = complaintViewModel
+        ComplaintListContent(
+            uiState = ComplaintUiState(
+                complaints = listOf(
+                    ComplaintItem(
+                        complaintId = "CMP00231",
+                        title = "Damaged outer packaging",
+                        categoryName = "Movit Hair Care",
+                        itemName = "Movit Gel 250g",
+                        status = "Open"
+                    ),
+                    ComplaintItem(
+                        complaintId = "CMP00212",
+                        title = "Delayed item dropoff",
+                        categoryName = "Predator Energy",
+                        itemName = "Predator Can 330ml",
+                        status = "Resolved"
+                    )
+                )
+            ),
+            onBackClick = {},
+            onSyncClick = {},
+            onAddClick = {},
+            onComplaintClick = {}
         )
     }
 }
 
 @Preview(name = "Complaint List - Empty State", showBackground = true)
 @Composable
-fun ComplaintListScreenEmptyPreview() {
+private fun ComplaintListScreenEmptyPreview() {
     B2CTheme {
-        val complaintViewModel: ComplaintViewModel = hiltViewModel()
-        ComplaintListScreen(
-            navController = rememberNavController(),
-            viewModel = complaintViewModel
+        ComplaintListContent(
+            uiState = ComplaintUiState(complaints = emptyList()),
+            onBackClick = {},
+            onSyncClick = {},
+            onAddClick = {},
+            onComplaintClick = {}
+        )
+    }
+}
+
+@Preview(name = "Complaint List - Loading State", showBackground = true)
+@Composable
+private fun ComplaintListScreenLoadingPreview() {
+    B2CTheme {
+        ComplaintListContent(
+            uiState = ComplaintUiState(isLoading = true),
+            onBackClick = {},
+            onSyncClick = {},
+            onAddClick = {},
+            onComplaintClick = {}
         )
     }
 }
